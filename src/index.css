@@ -1,10 +1,197 @@
 ﻿@import "tailwindcss";
-
-:root {
-  color-scheme: light;
+ 
+/* my colors so i dont repeat the hex everywhere */
+@theme {
+  --color-ink: #26372c;
+  --color-canvas: #f7f8f1;
+  --color-paper: #fffefa;
+  --color-line: #e9eddf;
+  --color-green-dark: #204f32;
+  --color-lime: #d8ef9b;
 }
-
+ 
+/* small fade when you change pages */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+ 
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #26372c;
+  background: #f7f8f1;
+  -webkit-font-smoothing: antialiased;
+}
+ 
+* {
+  box-sizing: border-box;
+}
+ 
 body {
   margin: 0;
-  background-color: #f9fafb;
+  min-width: 320px;
+  min-height: 100vh;
+  background: #f7f8f1;
 }
+ 
+#root {
+  min-height: 100vh;
+}
+ 
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+ 
+button {
+  cursor: pointer;
+}
+ 
+::selection {
+  background: #d9ef9c;
+  color: #23442b;
+}
+ 
+/* ------------------------------------------------------------
+   Providers / Recipients / AI Analysis / Distribution pages still
+   use the old tailwind green classes, so i change their colors
+   from here instead of editing every file
+------------------------------------------------------------ */
+.page-content section.rounded-2xl,
+.page-content .overflow-x-auto.rounded-2xl {
+  border-color: #e9eddf !important;
+  border-radius: 17px !important;
+  background: #fffefa !important;
+  box-shadow: 0 5px 20px rgba(53, 76, 47, 0.045) !important;
+}
+ 
+.page-content h3,
+.page-content h4 {
+  color: #344b38;
+}
+ 
+.page-content p.text-gray-500,
+.page-content p.text-gray-400 {
+  color: #879286;
+}
+ 
+.page-content .text-green-700,
+.page-content .text-green-800 {
+  color: #47763d !important;
+}
+ 
+.page-content .bg-green-700 {
+  background: #477a43 !important;
+}
+ 
+.page-content .bg-green-700:hover,
+.page-content .hover\:bg-green-800:hover {
+  background: #315f39 !important;
+}
+ 
+.page-content button.bg-green-700 {
+  border-radius: 11px;
+  box-shadow: 0 5px 12px #477a4320;
+}
+ 
+.page-content input,
+.page-content select,
+.page-content textarea {
+  border-color: #e4e9dc !important;
+  border-radius: 10px !important;
+  background: #fffefa !important;
+  color: #35483a;
+}
+ 
+.page-content input:focus,
+.page-content select:focus,
+.page-content textarea:focus {
+  border-color: #9dbb6c !important;
+  box-shadow: 0 0 0 3px #d9e9bd66;
+}
+ 
+.page-content table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+ 
+.page-content thead {
+  background: #f4f7ec !important;
+}
+ 
+.page-content thead th {
+  color: #73816c !important;
+  font-size: 10px;
+  font-weight: 800 !important;
+  text-transform: uppercase;
+}
+ 
+.page-content tbody tr:hover {
+  background: #fbfcf6;
+}
+ 
+.page-content tbody td {
+  border-color: #eef1e8;
+  color: #657264;
+  font-size: 11px;
+}
+ 
+.page-content .bg-gray-50 {
+  background: #f7f8f1 !important;
+}
+ 
+.page-content .border-gray-100,
+.page-content .border-gray-200 {
+  border-color: #e9eddf !important;
+}
+ 
+.page-content .shadow-sm {
+  box-shadow: 0 5px 20px rgba(53, 76, 47, 0.045) !important;
+}
+ 
+.page-content .rounded-xl {
+  border-radius: 12px;
+}
+ 
+.page-content .text-blue-800 {
+  color: #527b70 !important;
+}
+ 
+.page-content .bg-blue-50 {
+  background: #edf6ef !important;
+}
+ 
+.page-content .bg-amber-50 {
+  background: #fff5e7 !important;
+}
+ 
+.page-content .text-amber-800 {
+  color: #a8763f !important;
+}
+ 
+.page-content .bg-purple-50 {
+  background: #f3effa !important;
+}
+ 
+.page-content .bg-red-50 {
+  background: #fff1eb !important;
+}
+ 
+.page-content .text-red-600 {
+  color: #bb674d !important;
+}
+ 
+@media (max-width: 760px) {
+  .page-content .overflow-x-auto {
+    max-width: calc(100vw - 30px);
+  }
+}
+ 
