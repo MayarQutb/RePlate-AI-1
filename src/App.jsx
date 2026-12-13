@@ -24,141 +24,151 @@ import AIAnalysis from "./pages/AIAnalysis.jsx";
 import Distribution from "./pages/Distribution.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 
-// ========================================
-// 1. CONSTANTS
-// ========================================
+// ---------- constants ----------
 
-const menuItems = [
-  "Dashboard",
-  "Providers",
-  "Recipients",
-  "AI Analysis",
-  "Distribution",
-];
+const menuItems = ["Dashboard", "Providers", "Recipients", "AI Analysis", "Distribution"];
 
-function createEmptyApiResults() {
+const navIcons = {
+  Dashboard: "⌂",
+  Providers: "♧",
+  Recipients: "♡",
+  "AI Analysis": "✧",
+  Distribution: "⇢",
+};
+
+const pageMeta = {
+  Dashboard: {
+    eyebrow: "YOUR IMPACT AT A GLANCE",
+    title: "Good morning, Admin",
+    subtitle: "Every meal rescued is a step toward a better tomorrow.",
+    icon: "✦",
+  },
+  Providers: {
+    eyebrow: "FOOD SUPPLY NETWORK",
+    title: "Food providers",
+    subtitle: "Manage restaurants, hotels and kitchens sharing surplus food.",
+    icon: "♧",
+  },
+  Recipients: {
+    eyebrow: "COMMUNITY NEEDS",
+    title: "Food recipients",
+    subtitle: "Connect available meals with charities and communities in need.",
+    icon: "♡",
+  },
+  "AI Analysis": {
+    eyebrow: "INTELLIGENCE CENTER",
+    title: "AI analysis",
+    subtitle: "Turn food supply and community demand into smarter decisions.",
+    icon: "✧",
+  },
+  Distribution: {
+    eyebrow: "LAST-MILE IMPACT",
+    title: "Smart distribution",
+    subtitle: "Track allocations and get rescued food where it matters most.",
+    icon: "↗",
+  },
+};
+
+const algoKeys = ["clustering", "search", "csp", "map", "supervised", "traditionalVsAI"];
+
+const emptyProviderForm = {
+  name: "",
+  type: "Restaurant",
+  location: "",
+  food: "",
+  quantity: "",
+  expiry: "",
+  latitude: "",
+  longitude: "",
+};
+
+const emptyRecipientForm = {
+  name: "",
+  type: "Charity",
+  location: "",
+  food: "",
+  quantity: "",
+  neededBy: "",
+  latitude: "",
+  longitude: "",
+};
+
+function makeEmptyApiResults() {
   return {
     supervised: null,
     clustering: null,
     search: null,
     csp: null,
     traditionalVsAI: null,
-    map: {
-      locations: [],
-      routes: [],
-    },
+    map: { locations: [], routes: [] },
   };
 }
 
-function createInitialAlgorithmStates() {
-  return {
-    clustering: { loading: false, error: null },
-    search: { loading: false, error: null },
-    csp: { loading: false, error: null },
-    map: { loading: false, error: null },
-    supervised: { loading: false, error: null },
-    traditionalVsAI: { loading: false, error: null },
-  };
+// loading + error for every analysis section
+function makeAlgoStates(loading = false, error = null) {
+  const states = {};
+  algoKeys.forEach((key) => {
+    states[key] = { loading, error };
+  });
+  return states;
 }
 
-// Turns the backend's meta.modules into per-section UI state.
-// "not_implemented" / "error" are shown in the section instead of hiding the problem.
+// use the module status from the backend to set each section's state
 function buildAlgorithmStates(modules = {}) {
-  const keys = [
-    "clustering",
-    "search",
-    "csp",
-    "map",
-    "supervised",
-    "traditionalVsAI",
-  ];
+  const states = {};
 
-  return Object.fromEntries(
-    keys.map((key) => {
-      const module = modules[key];
-      const failed =
-        module?.status === "error" || module?.status === "not_implemented";
+  algoKeys.forEach((key) => {
+    const mod = modules[key];
+    const failed = mod?.status === "error" || mod?.status === "not_implemented";
 
-      return [
-        key,
-        {
-          loading: false,
-          error: failed
-            ? module.message || "This module returned an error."
-            : null,
-        },
-      ];
-    })
-  );
+    states[key] = {
+      loading: false,
+      error: failed ? mod.message || "This module returned an error." : null,
+    };
+  });
+
+  return states;
 }
 
-// ========================================
-// 2. MAIN APP
-// ========================================
+// lowercase + trim so "Rice " and "rice" are the same
+function clean(value) {
+  return String(value || "").trim().toLowerCase();
+}
 
 function App() {
-  // Main states
   const [activePage, setActivePage] = useState("Dashboard");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   const [providers, setProviders] = useState([]);
   const [recipients, setRecipients] = useState([]);
+  const [distributions, setDistributions] = useState([]);
+
   const [showForm, setShowForm] = useState(false);
   const [showRecipientForm, setShowRecipientForm] = useState(false);
 
-  // Data loaded from the backend (providers, recipients, distributions)
+  const [formData, setFormData] = useState(emptyProviderForm);
+  const [recipientFormData, setRecipientFormData] = useState(emptyRecipientForm);
+
+  // loading the data from the backend
   const [dataLoading, setDataLoading] = useState(true);
   const [dataError, setDataError] = useState(null);
 
-  // API states
+  // ai analysis
   const [apiLoading, setApiLoading] = useState(false);
   const [apiError, setApiError] = useState(null);
-  const [apiResults, setApiResults] = useState(createEmptyApiResults);
+  const [apiResults, setApiResults] = useState(makeEmptyApiResults);
   const [analysisResults, setAnalysisResults] = useState(null);
 
-  // Independent UI states for each algorithm.
-  // The current backend integration is one request, so they currently
-  // start/finish together. They are separated in state for future endpoints.
-  const [algorithmStates, setAlgorithmStates] = useState(
-    createInitialAlgorithmStates
-  );
+  // every section has its own state, right now they all use the same request
+  // so they change together (will be useful if we split the endpoints later)
+  const [algorithmStates, setAlgorithmStates] = useState(makeAlgoStates);
 
-  // Distribution states
-  const [distributions, setDistributions] = useState([]);
-
-  // Form states
-  const [formData, setFormData] = useState({
-    name: "",
-    type: "Restaurant",
-    location: "",
-    food: "",
-    quantity: "",
-    expiry: "",
-    latitude: "",
-    longitude: "",
-  });
-
-  const [recipientFormData, setRecipientFormData] = useState({
-    name: "",
-    type: "Charity",
-    location: "",
-    food: "",
-    quantity: "",
-    neededBy: "",
-    latitude: "",
-    longitude: "",
-  });
-
-  // ========================================
-  // 2b. LOAD DATA FROM THE BACKEND
-  // ========================================
+  // ---------- load data ----------
 
   useEffect(() => {
     let cancelled = false;
 
-    Promise.all([
-      fetchProviders(),
-      fetchRecipients(),
-      fetchDistributions(),
-    ])
+    Promise.all([fetchProviders(), fetchRecipients(), fetchDistributions()])
       .then(([loadedProviders, loadedRecipients, loadedDistributions]) => {
         if (cancelled) return;
         setProviders(loadedProviders);
@@ -182,11 +192,7 @@ function App() {
     setDataLoading(true);
     setDataError(null);
 
-    Promise.all([
-      fetchProviders(),
-      fetchRecipients(),
-      fetchDistributions(),
-    ])
+    Promise.all([fetchProviders(), fetchRecipients(), fetchDistributions()])
       .then(([loadedProviders, loadedRecipients, loadedDistributions]) => {
         setProviders(loadedProviders);
         setRecipients(loadedRecipients);
@@ -196,28 +202,26 @@ function App() {
       .finally(() => setDataLoading(false));
   }
 
-  // ========================================
-  // 3. RESET ANALYSIS
-  // ========================================
-
+  // clear old analysis when the data changes
   function resetAnalysis() {
     setAnalysisResults(null);
-    setApiResults(createEmptyApiResults());
+    setApiResults(makeEmptyApiResults());
     setApiError(null);
-    setAlgorithmStates(createInitialAlgorithmStates());
+    setAlgorithmStates(makeAlgoStates());
   }
 
-  // ========================================
-  // 4. PROVIDER FUNCTIONS
-  // ========================================
+  function goToPage(page) {
+    setActivePage(page);
+    setShowForm(false);
+    setShowRecipientForm(false);
+    setMobileMenuOpen(false);
+  }
+
+  // ---------- providers ----------
 
   function handleInputChange(event) {
     const { name, value } = event.target;
-
-    setFormData((previousData) => ({
-      ...previousData,
-      [name]: value,
-    }));
+    setFormData((prev) => ({ ...prev, [name]: value }));
   }
 
   async function handleAddProvider(event) {
@@ -231,16 +235,11 @@ function App() {
       !Number.isFinite(quantity) ||
       quantity <= 0
     ) {
-      window.alert(
-        "Please enter valid provider information and quantity."
-      );
+      window.alert("Please enter valid provider information and quantity.");
       return;
     }
 
-    const position = parseCoordinates(
-      formData.latitude,
-      formData.longitude
-    );
+    const position = parseCoordinates(formData.latitude, formData.longitude);
 
     if (!position.ok) {
       window.alert(position.error);
@@ -264,31 +263,14 @@ function App() {
       return;
     }
 
-    setProviders((previousProviders) => [
-      ...previousProviders,
-      savedProvider,
-    ]);
-
-    setFormData({
-      name: "",
-      type: "Restaurant",
-      location: "",
-      food: "",
-      quantity: "",
-      expiry: "",
-      latitude: "",
-      longitude: "",
-    });
-
+    setProviders((prev) => [...prev, savedProvider]);
+    setFormData(emptyProviderForm);
     setShowForm(false);
     resetAnalysis();
   }
 
   async function handleDeleteProvider(providerId) {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this provider?"
-    );
-
+    const confirmed = window.confirm("Are you sure you want to delete this provider?");
     if (!confirmed) return;
 
     try {
@@ -299,25 +281,15 @@ function App() {
     }
 
     refreshDistributions();
-
-    setProviders((previousProviders) =>
-      previousProviders.filter((provider) => provider.id !== providerId)
-    );
-
+    setProviders((prev) => prev.filter((provider) => provider.id !== providerId));
     resetAnalysis();
   }
 
-  // ========================================
-  // 5. RECIPIENT FUNCTIONS
-  // ========================================
+  // ---------- recipients ----------
 
   function handleRecipientInputChange(event) {
     const { name, value } = event.target;
-
-    setRecipientFormData((previousData) => ({
-      ...previousData,
-      [name]: value,
-    }));
+    setRecipientFormData((prev) => ({ ...prev, [name]: value }));
   }
 
   async function handleAddRecipient(event) {
@@ -331,9 +303,7 @@ function App() {
       !Number.isFinite(quantity) ||
       quantity <= 0
     ) {
-      window.alert(
-        "Please enter valid recipient information and quantity."
-      );
+      window.alert("Please enter valid recipient information and quantity.");
       return;
     }
 
@@ -364,31 +334,14 @@ function App() {
       return;
     }
 
-    setRecipients((previousRecipients) => [
-      ...previousRecipients,
-      savedRecipient,
-    ]);
-
-    setRecipientFormData({
-      name: "",
-      type: "Charity",
-      location: "",
-      food: "",
-      quantity: "",
-      neededBy: "",
-      latitude: "",
-      longitude: "",
-    });
-
+    setRecipients((prev) => [...prev, savedRecipient]);
+    setRecipientFormData(emptyRecipientForm);
     setShowRecipientForm(false);
     resetAnalysis();
   }
 
   async function handleDeleteRecipient(recipientId) {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this recipient?"
-    );
-
+    const confirmed = window.confirm("Are you sure you want to delete this recipient?");
     if (!confirmed) return;
 
     try {
@@ -399,66 +352,33 @@ function App() {
     }
 
     refreshDistributions();
-
-    setRecipients((previousRecipients) =>
-      previousRecipients.filter((recipient) => recipient.id !== recipientId)
-    );
-
+    setRecipients((prev) => prev.filter((recipient) => recipient.id !== recipientId));
     resetAnalysis();
   }
 
-  // ========================================
-  // 6. LOCAL FOOD MATCHING
-  // ========================================
+  // ---------- local matching ----------
 
+  // match providers and recipients that have the same food and the same location
   function generateLocalMatches(providersData, recipientsData) {
     const results = [];
 
-    // Track remaining stock for every provider.
-    const providerRemaining = providersData.map(
-      (provider) => Number(provider.quantity) || 0
-    );
+    // how much each provider still has / each recipient still needs
+    const providerLeft = providersData.map((p) => Number(p.quantity) || 0);
+    const recipientLeft = recipientsData.map((r) => Number(r.quantity) || 0);
 
-    // Track remaining demand for every recipient.
-    const recipientRemaining = recipientsData.map(
-      (recipient) => Number(recipient.quantity) || 0
-    );
+    providersData.forEach((provider, i) => {
+      recipientsData.forEach((recipient, j) => {
+        const available = providerLeft[i];
+        const needed = recipientLeft[j];
 
-    providersData.forEach((provider, providerIndex) => {
-      recipientsData.forEach((recipient, recipientIndex) => {
-        const availableQuantity = providerRemaining[providerIndex];
-        const neededQuantity = recipientRemaining[recipientIndex];
+        if (available <= 0 || needed <= 0) return;
 
-        if (availableQuantity <= 0 || neededQuantity <= 0) return;
-
-        const providerFood = String(provider.food || "")
-          .trim()
-          .toLowerCase();
-
-        const recipientFood = String(recipient.food || "")
-          .trim()
-          .toLowerCase();
-
-        const providerLocation = String(provider.location || "")
-          .trim()
-          .toLowerCase();
-
-        const recipientLocation = String(recipient.location || "")
-          .trim()
-          .toLowerCase();
-
-        const sameFood = providerFood === recipientFood;
-        const sameLocation = providerLocation === recipientLocation;
+        const sameFood = clean(provider.food) === clean(recipient.food);
+        const sameLocation = clean(provider.location) === clean(recipient.location);
 
         if (!sameFood || !sameLocation) return;
 
-        // Never exceed available stock or recipient demand.
-        const matchedQuantity = Math.min(
-          availableQuantity,
-          neededQuantity
-        );
-
-        if (matchedQuantity <= 0) return;
+        const matchedQuantity = Math.min(available, needed);
 
         results.push({
           id: `${provider.id}-${recipient.id}`,
@@ -473,69 +393,46 @@ function App() {
           location: provider.location,
         });
 
-        // Update remaining quantities.
-        providerRemaining[providerIndex] -= matchedQuantity;
-        recipientRemaining[recipientIndex] -= matchedQuantity;
+        // subtract what we just matched
+        providerLeft[i] -= matchedQuantity;
+        recipientLeft[j] -= matchedQuantity;
       });
     });
 
     return results;
   }
 
-  // ========================================
-  // 7. AI ANALYSIS
-  // ========================================
+  // ---------- ai analysis ----------
 
   async function handleRunAnalysis() {
     if (apiLoading) return;
 
     if (!providers.length || !recipients.length) {
-      const message =
-        "You need at least one provider and one recipient to run the analysis.";
-
-      setApiError(message);
+      setApiError("You need at least one provider and one recipient to run the analysis.");
       return;
     }
 
     setApiLoading(true);
     setApiError(null);
-    setApiResults(createEmptyApiResults());
+    setApiResults(makeEmptyApiResults());
     setAnalysisResults(null);
 
-    // Frontend demo mode: run entirely from local mock data, without a backend.
-    // Set VITE_USE_MOCK_DATA=false in .env to enable the real API request later.
+    // demo mode: use the mock response
+    // put VITE_USE_MOCK_DATA=false in .env when the backend is ready
     if (import.meta.env.VITE_USE_MOCK_DATA !== "false") {
-      const localResults = generateLocalMatches(providers, recipients);
-      const demoData = mockAnalysisResponse.data;
-      setAnalysisResults(localResults);
-      setApiResults(demoData);
-      setAlgorithmStates(createInitialAlgorithmStates());
+      setAnalysisResults(generateLocalMatches(providers, recipients));
+      setApiResults(mockAnalysisResponse.data);
+      setAlgorithmStates(makeAlgoStates());
       setApiLoading(false);
       return;
     }
 
-    // Start each section's UI state.
-    setAlgorithmStates({
-      clustering: { loading: true, error: null },
-      search: { loading: true, error: null },
-      csp: { loading: true, error: null },
-      map: { loading: true, error: null },
-      supervised: { loading: true, error: null },
-      traditionalVsAI: { loading: true, error: null },
-    });
+    setAlgorithmStates(makeAlgoStates(true));
 
     try {
-      // STEP 1: LOCAL FOOD MATCHING (used by the Food Matching Results section)
-      const localResults = generateLocalMatches(providers, recipients);
-      setAnalysisResults(localResults);
+      setAnalysisResults(generateLocalMatches(providers, recipients));
 
-      // STEP 2: SEND DATA TO BACKEND
-      const response = await fetchAnalysis({
-        providers,
-        recipients,
-      });
-
-      // STEP 3: UNWRAP THE STANDARD ENVELOPE { success, data, error, meta }
+      const response = await fetchAnalysis({ providers, recipients });
       const normalized = normalizeApiResponse(response);
 
       if (!normalized.success) {
@@ -544,7 +441,6 @@ function App() {
 
       const data = normalized.data ?? {};
 
-      // STEP 4: KEEP ONLY WHAT THE VISUALIZATIONS READ
       const normalizedResults = {
         supervised: data.supervised ?? null,
         clustering: data.clustering ?? null,
@@ -552,14 +448,11 @@ function App() {
         csp: data.csp ?? null,
         traditionalVsAI: data.traditionalVsAI ?? null,
         map: {
-          locations: Array.isArray(data.map?.locations)
-            ? data.map.locations
-            : [],
+          locations: Array.isArray(data.map?.locations) ? data.map.locations : [],
           routes: Array.isArray(data.map?.routes) ? data.map.routes : [],
         },
       };
 
-      // STEP 5: SAVE RESULTS + PER-SECTION STATUS (meta.modules)
       setApiResults(normalizedResults);
       setApiError(null);
       setAlgorithmStates(buildAlgorithmStates(normalized.meta?.modules));
@@ -569,44 +462,22 @@ function App() {
       console.error("AI Analysis Error:", error);
 
       const message = describeError(error);
-
       setApiError(message);
-
-      // One shared request: a failure is shown in every section.
-      setAlgorithmStates({
-        clustering: { loading: false, error: message },
-        search: { loading: false, error: message },
-        csp: { loading: false, error: message },
-        map: { loading: false, error: message },
-        supervised: { loading: false, error: message },
-        traditionalVsAI: { loading: false, error: message },
-      });
+      setAlgorithmStates(makeAlgoStates(false, message));
     } finally {
       setApiLoading(false);
     }
   }
 
-  // Retry button for a specific algorithm section.
-  // Until separate backend endpoints exist, this reruns the shared request.
+  // for now every section runs the same request
   function handleRetryAlgorithm(algorithmKey) {
-    const validAlgorithms = [
-      "clustering",
-      "search",
-      "csp",
-      "map",
-      "supervised",
-      "traditionalVsAI",
-    ];
-
-    if (!validAlgorithms.includes(algorithmKey)) return;
+    if (!algoKeys.includes(algorithmKey)) return;
     if (apiLoading) return;
 
     handleRunAnalysis();
   }
 
-  // ========================================
-  // 8. DISTRIBUTION FUNCTIONS
-  // ========================================
+  // ---------- distribution ----------
 
   function refreshDistributions() {
     fetchDistributions()
@@ -615,19 +486,17 @@ function App() {
   }
 
   async function handleCreateDistribution(result) {
-    const alreadyDistributed = distributions.some(
+    const alreadyAdded = distributions.some(
       (distribution) => distribution.matchId === result.id
     );
 
-    if (alreadyDistributed) {
-      window.alert(
-        "This match has already been added to Distribution."
-      );
+    if (alreadyAdded) {
+      window.alert("This match has already been added to Distribution.");
       return;
     }
 
     try {
-      // The backend checks provider stock, recipient need and duplicates.
+      // backend checks the quantities and duplicates too
       const created = await createDistribution({
         matchId: result.id,
         providerId: result.providerId,
@@ -635,10 +504,7 @@ function App() {
         quantity: result.matchedQuantity,
       });
 
-      setDistributions((previousDistributions) => [
-        ...previousDistributions,
-        created,
-      ]);
+      setDistributions((prev) => [...prev, created]);
     } catch (error) {
       window.alert(describeError(error));
     }
@@ -648,8 +514,8 @@ function App() {
     try {
       const updated = await completeDistribution(distributionId);
 
-      setDistributions((previousDistributions) =>
-        previousDistributions.map((distribution) =>
+      setDistributions((prev) =>
+        prev.map((distribution) =>
           distribution.id === distributionId ? updated : distribution
         )
       );
@@ -659,10 +525,7 @@ function App() {
   }
 
   async function handleDeleteDistribution(distributionId) {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this distribution?"
-    );
-
+    const confirmed = window.confirm("Are you sure you want to delete this distribution?");
     if (!confirmed) return;
 
     try {
@@ -672,141 +535,262 @@ function App() {
       return;
     }
 
-    setDistributions((previousDistributions) =>
-      previousDistributions.filter(
-        (distribution) => distribution.id !== distributionId
-      )
+    setDistributions((prev) =>
+      prev.filter((distribution) => distribution.id !== distributionId)
     );
   }
 
-  // ========================================
-  // 9. MAIN APPLICATION UI
-  // ========================================
+  // ---------- ui ----------
+
+  const currentMeta = pageMeta[activePage] || pageMeta.Dashboard;
+  const isDashboard = activePage === "Dashboard";
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-800">
-      {/* SIDEBAR */}
-      <aside className="fixed left-0 top-0 flex h-screen w-64 flex-col bg-white p-6 shadow-sm">
-        <h1 className="mb-10 text-2xl font-bold text-green-700">
-          RePlate AI
-        </h1>
+    <div className="min-h-screen bg-canvas text-ink">
+      {/* dark background behind the sidebar on mobile */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-[25] bg-[#1d302b66] backdrop-blur-[2px] md:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
 
-        <nav className="space-y-2">
-          {menuItems.map((item) => (
-            <button
-              key={item}
-              type="button"
-              onClick={() => {
-                setActivePage(item);
-                setShowForm(false);
-                setShowRecipientForm(false);
-              }}
-              className={`w-full rounded-xl px-4 py-3 text-left transition ${
-                activePage === item
-                  ? "bg-green-100 font-semibold text-green-800"
-                  : "text-gray-600 hover:bg-gray-100"
-              }`}
-            >
-              {item}
-            </button>
-          ))}
+      {/* sidebar */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-30 flex w-[275px] flex-col border-r border-[#edf0e5] bg-paper px-[19px] pt-7 pb-[18px] transition-transform duration-200 md:w-[264px] md:translate-x-0 ${mobileMenuOpen
+            ? "translate-x-0 shadow-[15px_0_40px_#1c34231c]"
+            : "-translate-x-[105%]"
+          }`}
+      >
+        <div className="flex items-center gap-3 px-2 pb-9">
+          <div className="relative grid size-[43px] place-items-center rounded-[15px_15px_15px_5px] bg-[linear-gradient(145deg,#6a9d3e,#286a43)] text-[23px] font-extrabold text-white shadow-[0_8px_18px_#397a4430]">
+            R
+            <span className="absolute -top-1.5 -right-1.5 text-[15px] text-[#f4b15e]">✦</span>
+          </div>
+          <div>
+            <h1 className="m-0 text-[21px] font-extrabold tracking-[-.8px] text-[#294332]">
+              RePlate<span className="ml-[3px] text-[#79a847]">AI</span>
+            </h1>
+            <p className="mt-[3px] text-[8px] font-extrabold tracking-[1.6px] text-[#9aa493]">
+              FOOD RESCUE NETWORK
+            </p>
+          </div>
+        </div>
+
+        <div className="px-3 pb-[11px] text-[9px] font-extrabold tracking-[1.7px] text-[#a1aa9a]">
+          WORKSPACE
+        </div>
+
+        <nav className="grid gap-1.5">
+          {menuItems.map((item) => {
+            const active = activePage === item;
+
+            return (
+              <button
+                key={item}
+                type="button"
+                onClick={() => goToPage(item)}
+                className={`flex min-h-12 w-full items-center gap-[13px] rounded-[13px] px-[13px] text-left text-[13px] font-semibold transition hover:translate-x-0.5 hover:bg-[#f4f7ec] hover:text-green-dark ${active
+                    ? "bg-[linear-gradient(100deg,#eaf3d7,#f5f8e9)] text-[#285b37] shadow-[inset_3px_0_#77a84b]"
+                    : "text-[#778276]"
+                  }`}
+              >
+                <span
+                  className={`grid size-[27px] place-items-center rounded-[9px] text-lg ${active ? "bg-[#dcebbd] text-[#386b3b]" : "bg-[#f2f5eb] text-[#6b8d4e]"
+                    }`}
+                >
+                  {navIcons[item]}
+                </span>
+                <span>{item}</span>
+                {active && <span className="ml-auto size-1.5 rounded-full bg-[#7aa64c]" />}
+              </button>
+            );
+          })}
         </nav>
+
+        {/* mission card at the bottom of the sidebar */}
+        <div className="mt-auto overflow-hidden rounded-[18px] border border-[#e4edcf] bg-[linear-gradient(145deg,#f5f8e9,#edf4d9)] px-4 pt-[18px] pb-[13px]">
+          <div className="text-[22px] text-[#80a54f]">✳</div>
+          <p className="mt-2 mb-1.5 text-[8px] font-extrabold tracking-[1.4px] text-[#87976f]">
+            OUR SHARED MISSION
+          </p>
+          <h3 className="m-0 font-serif text-[22px] leading-[1.08] text-[#315b39]">
+            Good food.
+            <br />
+            Better future.
+          </h3>
+          <p className="mt-[9px] max-w-[175px] text-[10px] leading-[1.6] text-[#78866d]">
+            Rescue surplus. Nourish communities. Reduce waste.
+          </p>
+          <div className="mt-2 tracking-[8px] text-[#a4c174]">✿　❋　✿</div>
+        </div>
+
+        <div className="flex items-center gap-2 px-[5px] pt-[18px] text-[10px] text-[#8e998b]">
+          <span className="inline-block size-[7px] flex-none rounded-full bg-[#79b65b] shadow-[0_0_0_4px_#79b65b20]" />
+          System workspace
+          <span className="ml-auto text-[#b1b9ac]">v1.0</span>
+        </div>
       </aside>
 
-      {/* MAIN CONTENT */}
-      <main className="ml-64 p-8">
-        <header className="mb-8 flex items-center justify-between">
-          <div>
-            <p className="text-sm text-gray-500">Welcome to</p>
-            <h2 className="text-2xl font-bold">{activePage}</h2>
+      <main className="min-h-screen md:ml-[264px]">
+        {/* top bar */}
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#ebeee3] bg-[#fffefaed] px-[17px] backdrop-blur-sm md:h-[76px] md:px-[27px] lg:px-[42px]">
+          <button
+            className="grid size-[34px] place-items-center rounded-[10px] border border-[#e7ecdf] bg-paper text-[17px] text-[#456b43] md:hidden"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open navigation"
+          >
+            ☰
+          </button>
+
+          <div className="mr-auto ml-3 flex items-center gap-[11px] text-[10px] text-[#a0a99c] md:m-0 md:text-[11px]">
+            <span>Workspace</span>
+            <b className="font-normal text-[#d0d6c9]">/</b>
+            <strong className="font-bold text-[#435747]">{activePage}</strong>
           </div>
 
-          <div className="rounded-full bg-green-100 px-4 py-2 text-sm font-medium text-green-800">
-            Admin
+          <div className="flex items-center gap-[9px] md:gap-[18px]">
+            <div className="hidden items-center gap-[9px] rounded-full border border-[#e8efdd] bg-[#f8faef] px-[11px] py-2 text-[10px] font-semibold text-[#68825a] lg:flex">
+              <span className="inline-block size-[7px] flex-none rounded-full bg-[#79b65b] shadow-[0_0_0_4px_#79b65b20]" />
+              All systems operational
+            </div>
+
+            <button
+              className="hidden size-[34px] rounded-[11px] border border-line bg-white text-xl text-[#64804d] transition hover:rotate-45 hover:bg-[#f5f8eb] sm:block"
+              type="button"
+              onClick={handleReloadData}
+              title="Refresh data"
+            >
+              ↻
+            </button>
+
+            <div className="flex items-center gap-[9px] border-l border-[#edf0e7] pl-[9px] md:pl-[17px]">
+              <div className="grid size-[34px] place-items-center rounded-xl bg-[#e7efcf] text-[13px] font-extrabold text-[#456a39]">
+                A
+              </div>
+              <div className="hidden md:block">
+                <strong className="block text-[11px] text-[#455448]">Admin</strong>
+                <span className="mt-0.5 block text-[9px] text-[#a1a99d]">Workspace owner</span>
+              </div>
+            </div>
           </div>
         </header>
 
-        {/* BACKEND STATUS */}
-        {dataLoading && (
-          <p className="mb-6 rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">
-            Loading data from the server...
-          </p>
-        )}
+        <div className="mx-auto w-full max-w-[1500px] px-[15px] pt-[22px] pb-[15px] md:px-[27px] md:pt-[35px] lg:px-[42px]">
+          {/* page title box */}
+          <section
+            className={`relative mb-[27px] flex items-center justify-between overflow-hidden rounded-2xl border p-5 md:rounded-[20px] md:px-[29px] md:py-[23px] ${isDashboard
+                ? "min-h-[120px] border-[#e1ebce] bg-[radial-gradient(circle_at_88%_20%,#e7f1c8_0,transparent_28%),linear-gradient(110deg,#fffefa,#f5f8e8)] md:min-h-[148px]"
+                : "min-h-[120px] border-[#e8eddd] bg-[linear-gradient(105deg,#fffefa_0%,#f8faee_72%,#f1f6df_100%)] md:min-h-[126px]"
+              }`}
+          >
+            <div>
+              <p className="mb-[9px] text-[8px] font-extrabold tracking-[1.2px] text-[#8aa263] md:text-[9px] md:tracking-[1.8px]">
+                {currentMeta.eyebrow}
+              </p>
+              <h2 className="m-0 font-serif text-[25px] font-semibold tracking-[-.8px] text-[#2e4834] md:text-[34px]">
+                {currentMeta.title}
+              </h2>
+              <p className="mt-2 max-w-[270px] text-[11px] leading-[1.6] text-[#899486] md:max-w-none md:text-xs">
+                {currentMeta.subtitle}
+              </p>
+            </div>
 
-        {dataError && (
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            <span className="whitespace-pre-line">{dataError}</span>
-            <button
-              type="button"
-              onClick={handleReloadData}
-              className="rounded-lg bg-red-600 px-3 py-2 font-medium text-white transition hover:bg-red-700"
+            <div
+              className="relative mr-1.5 grid size-[42px] min-w-[42px] place-items-center rounded-full border border-[#dfe9c9] bg-[#f4f8e7] text-xl text-[#83a957] sm:size-[54px] md:mr-[26px] md:size-[82px] md:text-[37px]"
+              aria-hidden="true"
             >
-              Retry
-            </button>
-          </div>
-        )}
-
-        {/* DASHBOARD */}
-        {activePage === "Dashboard" ? (
-          <Dashboard
-            providers={providers}
-            recipients={recipients}
-            distributions={distributions}
-          />
-        ) : activePage === "Providers" ? (
-          /* PROVIDERS */
-          <Providers
-            providers={providers}
-            showForm={showForm}
-            setShowForm={setShowForm}
-            formData={formData}
-            handleAddProvider={handleAddProvider}
-            handleInputChange={handleInputChange}
-            handleDeleteProvider={handleDeleteProvider}
-          />
-        ) : activePage === "Recipients" ? (
-          /* RECIPIENTS */
-          <Recipients
-            recipients={recipients}
-            showRecipientForm={showRecipientForm}
-            setShowRecipientForm={setShowRecipientForm}
-            recipientFormData={recipientFormData}
-            handleAddRecipient={handleAddRecipient}
-            handleRecipientInputChange={handleRecipientInputChange}
-            handleDeleteRecipient={handleDeleteRecipient}
-            apiResults={apiResults}
-          />
-        ) : activePage === "AI Analysis" ? (
-          /* AI ANALYSIS */
-          <AIAnalysis
-            providers={providers}
-            recipients={recipients}
-            analysisResults={analysisResults}
-            handleRunAnalysis={handleRunAnalysis}
-            apiResults={apiResults}
-            apiLoading={apiLoading}
-            apiError={apiError}
-            algorithmStates={algorithmStates}
-            handleRetryAlgorithm={handleRetryAlgorithm}
-          />
-        ) : activePage === "Distribution" ? (
-          /* DISTRIBUTION */
-          <Distribution
-            distributions={distributions}
-            analysisResults={analysisResults}
-            handleCreateDistribution={handleCreateDistribution}
-            handleCompleteDistribution={handleCompleteDistribution}
-            handleDeleteDistribution={handleDeleteDistribution}
-          />
-        ) : (
-          /* FALLBACK */
-          <section className="rounded-2xl border border-gray-100 bg-white p-8 shadow-sm">
-            <h3 className="text-xl font-semibold">{activePage}</h3>
-            <p className="mt-2 text-gray-500">
-              This page is under development.
-            </p>
+              <span>{currentMeta.icon}</span>
+              <i className="absolute -top-2.5 -right-[9px] text-[17px] text-[#eca75d] not-italic">✦</i>
+              <div className="absolute -inset-1.5 rounded-full border border-[#e0eacb] md:-inset-[9px]" />
+              <div className="absolute -inset-3 rounded-full border border-dashed border-[#e0eacb] opacity-70 md:-inset-[18px]" />
+            </div>
           </section>
-        )}
+
+          {dataLoading && (
+            <p className="mb-[18px] rounded-xl border border-[#e4ebd7] bg-[#f4f8e9] px-4 py-3 text-xs text-[#69804f]">
+              Loading your workspace data...
+            </p>
+          )}
+
+          {dataError && (
+            <div className="mb-[18px] flex items-center justify-between gap-[15px] rounded-xl border border-[#f3d6ca] bg-[#fff3ee] px-4 py-3 text-xs text-[#a6533c]">
+              <span className="whitespace-pre-line">{dataError}</span>
+              <button
+                type="button"
+                className="rounded-lg bg-[#a6533c] px-3 py-[7px] text-[11px] text-white"
+                onClick={handleReloadData}
+              >
+                Try again ↗
+              </button>
+            </div>
+          )}
+
+          {/* "page-content" class is used in index.css for the other pages */}
+          <div className="page-content animate-[fadeIn_.35s_ease_both]" key={activePage}>
+            {activePage === "Dashboard" ? (
+              <Dashboard
+                providers={providers}
+                recipients={recipients}
+                distributions={distributions}
+              />
+            ) : activePage === "Providers" ? (
+              <Providers
+                providers={providers}
+                showForm={showForm}
+                setShowForm={setShowForm}
+                formData={formData}
+                handleAddProvider={handleAddProvider}
+                handleInputChange={handleInputChange}
+                handleDeleteProvider={handleDeleteProvider}
+              />
+            ) : activePage === "Recipients" ? (
+              <Recipients
+                recipients={recipients}
+                showRecipientForm={showRecipientForm}
+                setShowRecipientForm={setShowRecipientForm}
+                recipientFormData={recipientFormData}
+                handleAddRecipient={handleAddRecipient}
+                handleRecipientInputChange={handleRecipientInputChange}
+                handleDeleteRecipient={handleDeleteRecipient}
+                apiResults={apiResults}
+              />
+            ) : activePage === "AI Analysis" ? (
+              <AIAnalysis
+                providers={providers}
+                recipients={recipients}
+                analysisResults={analysisResults}
+                handleRunAnalysis={handleRunAnalysis}
+                apiResults={apiResults}
+                apiLoading={apiLoading}
+                apiError={apiError}
+                algorithmStates={algorithmStates}
+                handleRetryAlgorithm={handleRetryAlgorithm}
+              />
+            ) : activePage === "Distribution" ? (
+              <Distribution
+                distributions={distributions}
+                analysisResults={analysisResults}
+                handleCreateDistribution={handleCreateDistribution}
+                handleCompleteDistribution={handleCompleteDistribution}
+                handleDeleteDistribution={handleDeleteDistribution}
+              />
+            ) : (
+              <section className="rounded-2xl border border-gray-100 bg-white p-8 shadow-sm">
+                <h3 className="text-xl font-semibold">{activePage}</h3>
+                <p className="mt-2 text-gray-500">This page is under development.</p>
+              </section>
+            )}
+          </div>
+
+          <footer className="mt-[34px] flex justify-between gap-2.5 border-t border-line px-0.5 pt-[17px] pb-2 text-[8px] text-[#a0a99b] md:text-[9px]">
+            <span>© 2026 RePlate AI</span>
+            <span>
+              Designed for a world with less food waste{" "}
+              <b className="text-[13px] text-[#94b55f]">✳</b>
+            </span>
+          </footer>
+        </div>
       </main>
     </div>
   );
