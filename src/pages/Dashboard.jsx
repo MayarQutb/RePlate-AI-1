@@ -1,22 +1,21 @@
-
 export default function Dashboard({
   providers = [],
   recipients = [],
   distributions = [],
 }) {
-  // Total available food quantity
+  // Calculate the total amount of food available.
   const totalFood = providers.reduce(
     (total, provider) => total + Number(provider.quantity || 0),
     0
   );
 
-  // Total registered providers
+  // Count the registered providers.
   const totalProviders = providers.length;
 
-  // Total registered recipients
+  // Count the registered recipients.
   const totalRecipients = recipients.length;
 
-  // Completed distributions
+  // Count completed distributions.
   const completedDonations = distributions.filter(
     (item) => item.status === "Completed"
   ).length;
@@ -50,53 +49,60 @@ export default function Dashboard({
 
   return (
     <>
-      <section className="mb-8">
-        <h3 className="text-xl font-semibold">
-          Food Rescue Overview
-        </h3>
-
-        <p className="mt-2 text-gray-500">
-          Monitor surplus food and help it reach the people who need it.
-        </p>
+      <section className="dashboard-welcome">
+        <div className="welcome-copy">
+          <span className="welcome-kicker">THE POWER OF SHARING</span>
+          <h3>Small actions.<br/><em>Big impact.</em></h3>
+          <p>One connected network can turn surplus into support, and waste into hope.</p>
+          <div className="welcome-footnote"><span>✳</span> Together, we make every meal count.</div>
+        </div>
+        <div className="welcome-art" aria-hidden="true">
+          <div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/>
+          <div className="plate-art"><span>✿</span><small>FOOD<br/>FOR ALL</small></div>
+          <span className="art-leaf leaf-one">❧</span><span className="art-leaf leaf-two">❧</span>
+          <span className="art-spark spark-one">✦</span><span className="art-spark spark-two">✧</span>
+        </div>
+        <div className="welcome-tag"><span className="online-pulse"/> IMPACT IN MOTION</div>
       </section>
 
-      <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((stat) => (
-          <div
-            key={stat.title}
-            className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm transition hover:shadow-md"
-          >
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-gray-500">
-                {stat.title}
-              </p>
+      <section className="dashboard-section-heading">
+        <div><p className="eyebrow">LIVE WORKSPACE NUMBERS</p><h3>Food rescue overview</h3><p>Here’s what your network is making possible.</p></div>
+        <span className="live-chip"><i/> Live data</span>
+      </section>
 
-              <span className="text-2xl">
-                {stat.icon}
-              </span>
-            </div>
-
-            <p className="mt-4 text-3xl font-bold text-green-700">
-              {stat.value}
-            </p>
-
-            <p className="mt-2 text-xs text-gray-400">
-              {stat.description}
-            </p>
+      <section className="dashboard-stats-grid">
+        {stats.map((stat, index) => (
+          <div key={stat.title} className={`dashboard-stat-card stat-tone-${index}`}>
+            <div className="stat-topline"><span className="stat-icon">{stat.icon}</span><span className="stat-index">0{index + 1}</span></div>
+            <p className="stat-title">{stat.title}</p>
+            <p className="stat-value">{stat.value}</p>
+            <p className="stat-description">{stat.description}</p>
+            <div className="stat-bottom-line"/>
           </div>
         ))}
       </section>
 
-      <section className="mt-8 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-        <h3 className="text-lg font-semibold text-gray-800">
-          Current System Summary
-        </h3>
-
-        <p className="mt-2 text-sm text-gray-500">
-          Your dashboard statistics are calculated automatically
-          from the current providers, recipients and distributions.
-        </p>
+      <section className="dashboard-lower-grid">
+        <div className="network-card">
+          <div className="lower-card-heading"><div><p className="eyebrow">A CONNECTED COMMUNITY</p><h3>Your rescue network</h3></div><span className="network-symbol">⌘</span></div>
+          <div className="network-flow">
+            <div className="network-node"><span className="network-node-icon">♧</span><div><strong>{totalProviders} providers</strong><small>Food supply partners</small></div></div>
+            <span className="flow-line"><i>→</i></span>
+            <div className="network-engine"><span>✧</span><strong>RePlate AI</strong><small>Smart matching</small></div>
+            <span className="flow-line"><i>→</i></span>
+            <div className="network-node"><span className="network-node-icon recipient-icon">♡</span><div><strong>{totalRecipients} recipients</strong><small>Community partners</small></div></div>
+          </div>
+          <p className="network-note">Your providers and recipients are connected through one smarter food rescue workflow.</p>
+        </div>
+        <div className="mission-card">
+          <span className="mission-icon">✿</span><p className="eyebrow">WHY IT MATTERS</p><h3>Less waste.<br/><em>More care.</em></h3>
+          <p>RePlate AI helps make food distribution more thoughtful, efficient and community-focused.</p>
+          <div className="mission-footer"><span>RESCUE</span><b>•</b><span>REDISTRIBUTE</span><b>•</b><span>REPEAT</span></div>
+        </div>
       </section>
+
+      <section className="dashboard-summary-note"><span>✦</span><p><strong>Your numbers update with your data.</strong> Dashboard totals are calculated from registered providers, recipient needs and completed distributions.</p></section>
     </>
   );
 }
+
